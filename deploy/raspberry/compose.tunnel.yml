@@ -1,0 +1,34 @@
+# Estensione di docker-compose.yml per Raspberry Pi: pubblica Lumina su Internet tramite
+# Cloudflare Tunnel, SENZA aprire alcuna porta sul router (il collegamento parte dal Raspberry verso Cloudflare).
+#
+# Due modalità, scelte con il "profilo":
+#   --profile quick  -> tunnel di prova, senza account né dominio: indirizzo casuale *.trycloudflare.com,
+#                       che CAMBIA a ogni riavvio del tunnel. Ideale per il testing.
+#   --profile named  -> tunnel stabile sul proprio dominio (account Cloudflare gratuito + dominio);
+#                       richiede CLOUDFLARE_TUNNEL_TOKEN nel file .env.
+services:
+  lumina:
+    # La porta 3000 (definita in docker-compose.yml) resta raggiungibile solo dalla rete di casa:
+    # il router non inoltra nulla verso il Raspberry.
+    environment:
+      TRUST_PROXY: "true"
+
+  tunnel-quick:
+    profiles: ["quick"]
+    image: cloudflare/cloudflared:latest
+    container_name: lumina-tunnel
+    restart: unless-stopped
+    command: tunnel --no-autoupdate --url http://lumina:3000
+    depends_on:
+      - lumina
+
+  tunnel-named:
+    profiles: ["named"]
+    image: cloudflare/cloudflared:latest
+    container_name: lumina-tunnel
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+    depends_on:
+      - lumina

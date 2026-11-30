@@ -1,0 +1,18 @@
+# Esempio di servizio systemd per installazioni senza Docker.
+# Copiare in /etc/systemd/system/lumina.service, adattare i percorsi, poi:
+#   sudo systemctl daemon-reload && sudo systemctl enable --now lumina
+[Unit]
+Description=Lumina - gallerie fotografiche
+After=network.target
+
+[Service]
+Type=simple
+User=lumina
+WorkingDirectory=/opt/lumina
+EnvironmentFile=/opt/lumina/.env
+ExecStart=/usr/bin/node server.js
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

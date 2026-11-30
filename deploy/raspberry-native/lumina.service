@@ -1,0 +1,38 @@
+[Unit]
+Description=Lumina - gallerie fotografiche
+After=network.target mnt-gpsdata.mount
+RequiresMountsFor=/mnt/gpsdata
+
+[Service]
+Type=simple
+User=lumina
+Group=lumina
+WorkingDirectory=/opt/lumina
+EnvironmentFile=/opt/lumina/.env
+ExecStart=/opt/node/bin/node server.js
+Restart=on-failure
+RestartSec=5
+
+# Risorse: priorita' bassa e tetti fissi, per non disturbare gpstelemetry e il resto del sistema
+Nice=10
+CPUWeight=20
+IOWeight=20
+MemoryHigh=240M
+MemoryMax=340M
+MemorySwapMax=0
+TasksMax=48
+LimitNOFILE=4096
+
+# Hardening
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+ReadWritePaths=/mnt/gpsdata/lumina
+
+[Install]
+WantedBy=multi-user.target

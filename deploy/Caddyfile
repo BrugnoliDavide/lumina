@@ -1,0 +1,9 @@
+# Esempio Caddy: HTTPS automatico con Let's Encrypt.
+# Sostituire foto.example.com con il proprio dominio.
+foto.example.com {
+	encode gzip
+	request_body {
+		max_size 2GB
+	}
+	reverse_proxy 127.0.0.1:3000
+}

@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Modifica galleria — Lumina</title>
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="/dashboard"><svg viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#1d1c1a"/><circle cx="16" cy="16" r="7.5" fill="none" stroke="#fff" stroke-width="2"/><circle cx="16" cy="16" r="2.6" fill="#fff"/></svg>Lumina</a>
+  <span class="spacer"></span>
+  <span class="user" data-user></span>
+  <button class="btn btn-sm" data-logout type="button">Esci</button>
+</header>
+
+<main class="container" id="app">
+  <div class="loading"><div class="spinner"></div></div>
+</main>
+
+<template id="tpl">
+  <div class="editor-head">
+    <a class="back" href="/dashboard">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg>
+      Gallerie
+    </a>
+    <h1 id="head-title"></h1>
+    <div class="actions">
+      <a class="btn" id="open-link" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+        Visualizza come cliente
+      </a>
+      <button class="btn btn-primary" id="copy-link" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a5 5 0 007 0l3-3a5 5 0 00-7-7l-1 1"/><path d="M14 10a5 5 0 00-7 0l-3 3a5 5 0 007 7l1-1"/></svg>
+        Copia link
+      </button>
+    </div>
+  </div>
+
+  <div class="card share-bar">
+    <span class="url"><a id="share-url" target="_blank" rel="noopener"></a></span>
+    <span class="stats" id="stats"></span>
+  </div>
+
+  <div class="editor">
+    <section>
+      <label class="dropzone" id="dropzone">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m0 0l-4 4m4-4l4 4"/><path d="M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"/></svg>
+        <strong>Trascina qui le foto o fai clic per selezionarle</strong>
+        <span>JPEG, PNG, WebP, TIFF, AVIF · fino a <span id="max-mb"></span> MB per file</span>
+        <input type="file" id="file-input" accept="image/*" multiple hidden>
+      </label>
+      <div class="card upload-status" id="upload-status" hidden>
+        <div class="line"><span id="upload-label"></span><span id="upload-pct"></span></div>
+        <div class="progress"><div id="upload-bar"></div></div>
+        <ul class="upload-errors" id="upload-errors" hidden></ul>
+      </div>
+
+      <div class="photos-toolbar">
+        <span class="count" id="photo-count"></span>
+        <button class="btn btn-sm" id="select-all" type="button">Seleziona tutte</button>
+        <button class="btn btn-sm btn-danger" id="delete-selected" type="button" hidden>Elimina selezionate</button>
+        <a class="btn btn-sm" id="zip-link">Scarica tutto (ZIP)</a>
+        <span class="hint" id="order-hint"></span>
+      </div>
+      <div class="photo-grid" id="photo-grid"></div>
+    </section>
+
+    <aside class="card sidebar">
+      <div class="panel" id="fav-panel" hidden>
+        <h2>Preferiti dei clienti</h2>
+        <div id="fav-list"></div>
+      </div>
+      <form id="settings" autocomplete="off">
+        <div class="panel">
+          <h2>Informazioni</h2>
+          <div class="field">
+            <label for="f-title">Titolo</label>
+            <input class="input" id="f-title" name="title" maxlength="150" required>
+          </div>
+          <div class="field">
+            <label for="f-description">Messaggio per il cliente</label>
+            <textarea class="input" id="f-description" name="description" maxlength="2000" placeholder="Facoltativo: un breve testo mostrato sotto il titolo"></textarea>
+          </div>
+          <div class="field">
+            <label for="f-event_date">Data dell'evento</label>
+            <input class="input" id="f-event_date" name="event_date" type="date">
+          </div>
+          <div class="field">
+            <label for="f-slug">Indirizzo della galleria</label>
+            <div class="input-group">
+              <span class="prefix" id="slug-prefix"></span>
+              <input class="input" id="f-slug" name="slug" maxlength="80" spellcheck="false">
+            </div>
+            <span class="hint">Solo lettere minuscole, numeri e trattini. Cambiandolo, il link precedente smetterà di funzionare.</span>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h2>Aspetto</h2>
+          <div class="preview-swatch" id="swatch">
+            <div class="t" id="sw-title"></div>
+            <div class="d">Anteprima dei colori</div>
+            <span class="b" id="sw-btn">Scarica tutto</span>
+            <div class="tiles"><span></span><span></span><span></span><span></span></div>
+          </div>
+          <div class="field">
+            <span class="label">Colore di sfondo</span>
+            <div class="color-field">
+              <input type="color" id="c-bg" aria-label="Colore di sfondo">
+              <input class="input" id="f-bg_color" name="bg_color" maxlength="7" spellcheck="false">
+            </div>
+            <div class="swatches" id="bg-presets"></div>
+          </div>
+          <div class="field">
+            <span class="label">Colore del testo</span>
+            <label class="check" style="margin:0"><input type="checkbox" id="text-auto"> Automatico (in base allo sfondo)</label>
+            <div class="color-field" id="text-color-row">
+              <input type="color" id="c-text" aria-label="Colore del testo">
+              <input class="input" id="f-text_color" name="text_color" maxlength="7" spellcheck="false">
+            </div>
+          </div>
+          <div class="field">
+            <span class="label">Colore dei pulsanti</span>
+            <div class="color-field">
+              <input type="color" id="c-accent" aria-label="Colore dei pulsanti">
+              <input class="input" id="f-accent_color" name="accent_color" maxlength="7" spellcheck="false">
+            </div>
+          </div>
+          <div class="field">
+            <span class="label">Carattere del titolo</span>
+            <div class="segmented">
+              <label><input type="radio" name="font" value="serif"><span>Elegante</span></label>
+              <label><input type="radio" name="font" value="sans"><span>Moderno</span></label>
+            </div>
+          </div>
+          <div class="field">
+            <span class="label">Copertina</span>
+            <div class="segmented">
+              <label><input type="radio" name="cover_style" value="hero"><span>Intera</span></label>
+              <label><input type="radio" name="cover_style" value="banner"><span>Banner</span></label>
+              <label><input type="radio" name="cover_style" value="none"><span>Nessuna</span></label>
+            </div>
+            <span class="hint">Usa la stella su una foto per sceglierla come copertina.</span>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h2>Disposizione delle foto</h2>
+          <div class="field">
+            <span class="label">Stile della griglia</span>
+            <div class="segmented">
+              <label><input type="radio" name="layout" value="justified"><span>Righe</span></label>
+              <label><input type="radio" name="layout" value="masonry"><span>Mosaico</span></label>
+              <label><input type="radio" name="layout" value="grid"><span>Quadrati</span></label>
+            </div>
+          </div>
+          <div class="field">
+            <span class="label">Dimensione miniature</span>
+            <div class="segmented">
+              <label><input type="radio" name="thumb_size" value="s"><span>Piccole</span></label>
+              <label><input type="radio" name="thumb_size" value="m"><span>Medie</span></label>
+              <label><input type="radio" name="thumb_size" value="l"><span>Grandi</span></label>
+            </div>
+          </div>
+          <div class="field">
+            <label for="f-spacing">Spaziatura tra le foto: <span id="spacing-val"></span> px</label>
+            <input id="f-spacing" name="spacing" type="range" min="0" max="40" step="1">
+          </div>
+          <div class="field">
+            <label for="f-sort_by">Ordina le foto per</label>
+            <select class="input" id="f-sort_by" name="sort_by">
+              <option value="taken">Data di scatto (EXIF)</option>
+              <option value="uploaded">Data di caricamento</option>
+              <option value="name">Nome del file</option>
+              <option value="manual">Ordine personalizzato</option>
+            </select>
+          </div>
+          <div class="field" id="sort-dir-field">
+            <span class="label">Direzione</span>
+            <div class="segmented">
+              <label><input type="radio" name="sort_dir" value="asc"><span id="dir-asc">Dal più vecchio</span></label>
+              <label><input type="radio" name="sort_dir" value="desc"><span id="dir-desc">Dal più recente</span></label>
+            </div>
+          </div>
+          <label class="check"><input type="checkbox" name="show_filenames"> <span>Mostra il nome dei file<small>Visibile nella vista a schermo intero.</small></span></label>
+        </div>
+
+        <div class="panel">
+          <h2>Accesso e download</h2>
+          <label class="check"><input type="checkbox" name="published"> <span>Galleria pubblicata<small>Se disattivata, il link non è accessibile ai clienti (tu puoi comunque vederla).</small></span></label>
+          <label class="check"><input type="checkbox" name="allow_download"> <span>Consenti il download delle singole foto<small>In risoluzione originale.</small></span></label>
+          <label class="check"><input type="checkbox" name="allow_zip"> <span>Consenti il download di tutte le foto<small>Un unico file ZIP con tutti gli originali.</small></span></label>
+          <label class="check"><input type="checkbox" name="allow_favorites"> <span>Consenti ai clienti di scegliere i preferiti<small>Cuoricino sulle foto; tu vedi chi ha scelto cosa.</small></span></label>
+          <div class="field">
+            <label for="f-expires_at">Scadenza della galleria</label>
+            <input class="input" id="f-expires_at" name="expires_at" type="date">
+            <span class="hint">Facoltativa. Dopo questa data il link non è più accessibile ai clienti.</span>
+          </div>
+          <div class="field" style="margin-top:8px">
+            <label for="f-password">Password della galleria</label>
+            <div id="pw-state" class="hint"></div>
+            <input class="input" id="f-password" type="password" autocomplete="new-password" placeholder="Nuova password (facoltativa)">
+            <button class="btn btn-sm btn-danger" id="pw-remove" type="button" hidden>Rimuovi password</button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h2>Elimina galleria</h2>
+          <p class="hint" style="margin:0 0 12px;color:var(--muted);font-size:13px">L'eliminazione rimuove definitivamente la galleria e tutte le sue foto.</p>
+          <button class="btn btn-danger" id="delete-gallery" type="button">Elimina galleria</button>
+        </div>
+
+        <div class="save-bar">
+          <span class="status" id="save-status">Tutte le modifiche sono salvate</span>
+          <button class="btn btn-primary" id="save-btn" type="submit" disabled>Salva</button>
+        </div>
+      </form>
+    </aside>
+  </div>
+</template>
+
+<script type="module" src="/static/js/editor.js"></script>
+</body>
+</html>
