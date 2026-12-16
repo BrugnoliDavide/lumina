@@ -144,6 +144,19 @@
             </div>
             <span class="hint">Usa la stella su una foto per sceglierla come copertina.</span>
           </div>
+          <div class="field" id="cover-editor" hidden>
+            <span class="label">Immagine e posizione della copertina</span>
+            <div class="cover-previews">
+              <div class="cover-frame wide" id="cover-wide" title="Trascina per centrare il soggetto"><img alt="" draggable="false"></div>
+              <div class="cover-frame tall" id="cover-tall" title="Trascina per centrare il soggetto"><img alt="" draggable="false"></div>
+            </div>
+            <span class="hint">Trascina l'immagine per centrare il soggetto: a sinistra la vista da computer, a destra quella da telefono.</span>
+            <div class="cover-actions">
+              <label class="btn btn-sm">Carica un'altra foto<input type="file" id="cover-file" accept="image/*" hidden></label>
+              <button class="btn btn-sm" id="cover-center" type="button">Ricentra</button>
+              <button class="btn btn-sm" id="cover-reset" type="button" hidden>Torna alle foto della galleria</button>
+            </div>
+          </div>
         </div>
 
         <div class="panel">

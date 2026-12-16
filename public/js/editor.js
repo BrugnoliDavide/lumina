@@ -245,6 +245,7 @@ function renderPhotos() {
     </div>`).join('');
   updateSelectionUi();
   renderHeader();
+  if (typeof renderCover === 'function') renderCover();
 }
 
 function updateSelectionUi() {
@@ -261,8 +262,10 @@ grid.addEventListener('click', async (e) => {
   const act = e.target.closest('[data-act]')?.dataset.act;
   if (act === 'cover') {
     try {
-      const data = await api(`/galleries/${galleryId}`, { method: 'PATCH', body: { cover_photo_id: id } });
+      if (gallery.cover_custom) { const r = await api(`/galleries/${galleryId}/cover`, { method: 'DELETE' }); gallery.cover_custom = ''; gallery.cover_focus_x = r.gallery.cover_focus_x; gallery.cover_focus_y = r.gallery.cover_focus_y; }
+      const data = await api(`/galleries/${galleryId}`, { method: 'PATCH', body: { cover_photo_id: id, cover_focus_x: 50, cover_focus_y: 50 } });
       gallery.cover_photo_id = data.gallery.cover_photo_id;
+      gallery.cover_focus_x = 50; gallery.cover_focus_y = 50;
       renderPhotos();
       toast('Copertina aggiornata');
     } catch (err) { toast(err.message, 'error'); }
@@ -511,6 +514,103 @@ function renderFavPanel() {
   };
 }
 
+
+
+/* ------------------------------------------------------------------ */
+/* Copertina: immagine dedicata e punto focale                         */
+/* ------------------------------------------------------------------ */
+
+const coverEditor = $('cover-editor');
+const frames = [$('cover-wide'), $('cover-tall')];
+
+function coverSrc() {
+  if (gallery.cover_custom) return `/api/public/g/${encodeURIComponent(gallery.slug)}/cover?v=${encodeURIComponent(gallery.cover_custom)}`;
+  const id = gallery.cover_photo_id || photos[0]?.id;
+  return id ? `/media/${id}/preview` : null;
+}
+
+function renderCover() {
+  const src = coverSrc();
+  coverEditor.hidden = !src || form.elements.cover_style.value === 'none';
+  $('cover-reset').hidden = !gallery.cover_custom;
+  $('cover-wide').classList.toggle('banner', form.elements.cover_style.value === 'banner');
+  for (const f of frames) {
+    const img = f.querySelector('img');
+    if (src && img.getAttribute('src') !== src) img.src = src;
+    img.style.objectPosition = `${gallery.cover_focus_x}% ${gallery.cover_focus_y}%`;
+  }
+}
+form.addEventListener('change', (e) => { if (e.target.name === 'cover_style') renderCover(); });
+
+let focusTimer = null;
+function saveFocus() {
+  clearTimeout(focusTimer);
+  focusTimer = setTimeout(async () => {
+    try {
+      await api(`/galleries/${galleryId}`, { method: 'PATCH', body: { cover_focus_x: gallery.cover_focus_x, cover_focus_y: gallery.cover_focus_y } });
+    } catch (err) { toast(err.message, 'error'); }
+  }, 400);
+}
+
+for (const frame of frames) {
+  const img = frame.querySelector('img');
+  let drag = null;
+  frame.addEventListener('pointerdown', (e) => {
+    if (!img.naturalWidth) return;
+    frame.setPointerCapture(e.pointerId);
+    frame.classList.add('dragging');
+    drag = { x: e.clientX, y: e.clientY, fx: gallery.cover_focus_x, fy: gallery.cover_focus_y };
+  });
+  frame.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    const fw = frame.clientWidth;
+    const fh = frame.clientHeight;
+    const scale = Math.max(fw / img.naturalWidth, fh / img.naturalHeight);
+    const overX = img.naturalWidth * scale - fw;
+    const overY = img.naturalHeight * scale - fh;
+    const clamp = (v) => Math.min(100, Math.max(0, Math.round(v)));
+    // Trascinando l'immagine a destra, si mostra più parte sinistra (il punto focale diminuisce).
+    if (overX > 1) gallery.cover_focus_x = clamp(drag.fx - ((e.clientX - drag.x) / overX) * 100);
+    if (overY > 1) gallery.cover_focus_y = clamp(drag.fy - ((e.clientY - drag.y) / overY) * 100);
+    for (const f of frames) f.querySelector('img').style.objectPosition = `${gallery.cover_focus_x}% ${gallery.cover_focus_y}%`;
+  });
+  const end = () => { if (drag) { drag = null; frame.classList.remove('dragging'); saveFocus(); } };
+  frame.addEventListener('pointerup', end);
+  frame.addEventListener('pointercancel', end);
+}
+
+$('cover-center').addEventListener('click', () => {
+  gallery.cover_focus_x = 50;
+  gallery.cover_focus_y = 50;
+  renderCover();
+  saveFocus();
+});
+
+$('cover-file').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  const fd = new FormData();
+  fd.append('cover', file);
+  try {
+    toast('Caricamento della copertina…');
+    const res = await fetch(`/api/galleries/${galleryId}/cover`, { method: 'POST', body: fd, credentials: 'same-origin' });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `Errore ${res.status}`);
+    Object.assign(gallery, { cover_custom: data.gallery.cover_custom, cover_focus_x: data.gallery.cover_focus_x, cover_focus_y: data.gallery.cover_focus_y });
+    renderCover();
+    toast('Copertina aggiornata');
+  } catch (err) { toast(err.message, 'error'); }
+});
+
+$('cover-reset').addEventListener('click', async () => {
+  try {
+    const data = await api(`/galleries/${galleryId}/cover`, { method: 'DELETE' });
+    Object.assign(gallery, { cover_custom: '', cover_focus_x: data.gallery.cover_focus_x, cover_focus_y: data.gallery.cover_focus_y });
+    renderCover();
+    toast('Copertina ripristinata');
+  } catch (err) { toast(err.message, 'error'); }
+});
 
 fillForm(gallery);
 renderPhotos();

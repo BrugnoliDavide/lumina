@@ -11,7 +11,7 @@ import {
   currentUser, requireUser, createSession, destroySession, rateLimit, clearRateLimit,
 } from '../auth.js';
 import {
-  ingestPhoto, deletePhotos, deleteGalleryFiles, getSortedPhotos, sortPhotos,
+  ingestPhoto, deletePhotos, deleteGalleryFiles, getSortedPhotos, sortPhotos, saveCustomCover, coverPath,
 } from '../photos.js';
 
 export const adminRouter = express.Router();
@@ -151,6 +151,8 @@ const FIELDS = {
   description: (v) => String(v).slice(0, 2000),
   event_date: (v) => (v === '' || /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : bad('Data non valida')),
   cover_style: (v) => oneOf(v, ['hero', 'banner', 'none']),
+  cover_focus_x: (v) => pct(v),
+  cover_focus_y: (v) => pct(v),
   bg_color: (v) => (isHexColor(v) ? v.toLowerCase() : bad('Colore di sfondo non valido')),
   text_color: (v) => (v === '' || isHexColor(v) ? v.toLowerCase() : bad('Colore del testo non valido')),
   accent_color: (v) => (isHexColor(v) ? v.toLowerCase() : bad('Colore di accento non valido')),
@@ -167,6 +169,7 @@ const FIELDS = {
   expires_at: (v) => (v === '' || /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : bad('Data di scadenza non valida')),
   published: (v) => (v ? 1 : 0),
 };
+function pct(v) { const n = Math.round(Number(v)); if (!Number.isFinite(n) || n < 0 || n > 100) bad('Posizione della copertina non valida'); return n; }
 function bad(msg) { throw new HttpError(400, msg); }
 function oneOf(v, list) { if (!list.includes(v)) bad(`Valore non valido: ${v}`); return v; }
 
@@ -278,6 +281,42 @@ adminRouter.post('/galleries/:gid/photos', (req, res, next) => {
     }
   }
   res.status(photos.length ? 201 : 400).json({ photos, errors, error: photos.length ? undefined : errors[0]?.error });
+});
+
+// Foto di copertina dedicata, diversa dalle foto della galleria.
+const coverUpload = multer({
+  storage: multer.diskStorage({
+    destination: config.tmpDir,
+    filename: (_req, _file, cb) => cb(null, `${Date.now()}-${newId(8)}`),
+  }),
+  limits: { fileSize: config.maxUploadMb * 1024 * 1024, files: 1 },
+});
+
+adminRouter.post('/galleries/:gid/cover', (req, res, next) => {
+  try { req.gallery = loadOwnedGallery(req); } catch (e) { return next(e); }
+  coverUpload.single('cover')(req, res, (err) => {
+    if (err?.code === 'LIMIT_FILE_SIZE') return next(new HttpError(413, `File troppo grande (massimo ${config.maxUploadMb} MB)`));
+    if (err) return next(new HttpError(400, err.message));
+    next();
+  });
+}, async (req, res) => {
+  if (!req.file) throw new HttpError(400, 'Nessun file ricevuto');
+  try {
+    await saveCustomCover(req.gallery.id, req.file.path);
+  } finally {
+    await fsp.unlink(req.file.path).catch(() => {});
+  }
+  // Una nuova foto riparte con il punto focale al centro.
+  db.prepare('UPDATE galleries SET cover_custom = ?, cover_focus_x = 50, cover_focus_y = 50, updated_at = ? WHERE id = ?')
+    .run(String(Date.now()), Date.now(), req.gallery.id);
+  res.status(201).json({ gallery: serializeGallery(db.prepare('SELECT * FROM galleries WHERE id = ?').get(req.gallery.id)) });
+});
+
+adminRouter.delete('/galleries/:gid/cover', async (req, res) => {
+  const g = loadOwnedGallery(req);
+  await fsp.rm(coverPath(g.id), { force: true });
+  db.prepare("UPDATE galleries SET cover_custom = '', cover_focus_x = 50, cover_focus_y = 50, updated_at = ? WHERE id = ?").run(Date.now(), g.id);
+  res.json({ gallery: serializeGallery(db.prepare('SELECT * FROM galleries WHERE id = ?').get(g.id)) });
 });
 
 adminRouter.post('/galleries/:gid/photos/delete', async (req, res) => {

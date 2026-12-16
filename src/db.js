@@ -71,6 +71,10 @@ CREATE INDEX IF NOT EXISTS idx_photos_gallery ON photos(gallery_id);
 // Migrazioni leggere per database creati con versioni precedenti.
 const galleryCols = db.prepare("PRAGMA table_info(galleries)").all().map((c) => c.name);
 if (!galleryCols.includes("allow_favorites")) db.exec("ALTER TABLE galleries ADD COLUMN allow_favorites INTEGER NOT NULL DEFAULT 1");
+// Copertina: punto focale (in %) e foto di copertina caricata a parte ('' = nessuna; altrimenti marcatore di versione).
+if (!galleryCols.includes("cover_focus_x")) db.exec("ALTER TABLE galleries ADD COLUMN cover_focus_x INTEGER NOT NULL DEFAULT 50");
+if (!galleryCols.includes("cover_focus_y")) db.exec("ALTER TABLE galleries ADD COLUMN cover_focus_y INTEGER NOT NULL DEFAULT 50");
+if (!galleryCols.includes("cover_custom")) db.exec("ALTER TABLE galleries ADD COLUMN cover_custom TEXT NOT NULL DEFAULT ''");
 if (!galleryCols.includes("expires_at")) db.exec("ALTER TABLE galleries ADD COLUMN expires_at TEXT NOT NULL DEFAULT ''");
 
 // Preferiti dei clienti: un visitatore anonimo (cookie) può indicare nome ed email facoltativi.

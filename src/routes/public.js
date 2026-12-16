@@ -7,7 +7,7 @@ import {
 } from '../util.js';
 import { newId } from '../util.js';
 import { currentUser, rateLimit, clearRateLimit } from '../auth.js';
-import { getSortedPhotos, photoPath, fileExists } from '../photos.js';
+import { getSortedPhotos, photoPath, fileExists, coverPath } from '../photos.js';
 
 export const publicRouter = express.Router();
 export const mediaRouter = express.Router();
@@ -53,6 +53,8 @@ function publicSettings(g) {
     allow_download: !!g.allow_download,
     allow_zip: !!g.allow_zip,
     allow_favorites: !!g.allow_favorites,
+    cover_focus_x: g.cover_focus_x,
+    cover_focus_y: g.cover_focus_y,
   };
 }
 
@@ -67,6 +69,10 @@ publicRouter.get('/g/:slug', (req, res) => {
   if (!owner) db.prepare('UPDATE galleries SET view_count = view_count + 1 WHERE id = ?').run(g.id);
   const photos = getSortedPhotos(g);
   const cover = photos.find((p) => p.id === g.cover_photo_id) || photos[0] || null;
+  // Copertina: foto dedicata se presente, altrimenti la foto scelta nella galleria (o la prima).
+  const coverSrc = g.cover_custom
+    ? `/api/public/g/${encodeURIComponent(g.slug)}/cover?v=${encodeURIComponent(g.cover_custom)}`
+    : (cover ? `/media/${cover.id}/preview` : null);
   const vid = visitorId(req);
   const favs = vid ? db.prepare('SELECT photo_id FROM favorites WHERE gallery_id = ? AND visitor_id = ?').all(g.id, vid).map((r) => r.photo_id) : [];
   res.json({
@@ -74,7 +80,7 @@ publicRouter.get('/g/:slug', (req, res) => {
     locked: false,
     preview: owner && !g.published,
     owner,
-    gallery: { ...publicSettings(g), cover: cover ? { id: cover.id, width: cover.width, height: cover.height } : null },
+    gallery: { ...publicSettings(g), cover: coverSrc ? { src: coverSrc } : null },
     photos: photos.map((p) => ({
       id: p.id,
       w: p.width,
@@ -83,6 +89,16 @@ publicRouter.get('/g/:slug', (req, res) => {
       size: p.size,
     })),
   });
+});
+
+// File della foto di copertina dedicata (stesse regole di accesso della galleria).
+publicRouter.get('/g/:slug/cover', (req, res) => {
+  const g = bySlug(req.params.slug);
+  if (access(req, g) !== 'ok' || !g.cover_custom) throw new HttpError(404, 'Non trovato');
+  res.setHeader('Content-Type', 'image/webp');
+  // L'indirizzo contiene la versione (?v=): quando la copertina cambia, cambia anche l'URL.
+  res.setHeader('Cache-Control', 'private, max-age=31536000, immutable');
+  res.sendFile(coverPath(g.id), { cacheControl: false });
 });
 
 const VISITOR_COOKIE = 'lumina_v';

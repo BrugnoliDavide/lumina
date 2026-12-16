@@ -263,3 +263,13 @@ dialog .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top
 .fav-visitor { padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
 .fav-visitor:last-child { border: 0; }
 .fav-visitor div { display: flex; align-items: center; justify-content: space-between; margin-top: 4px; }
+
+/* Editor della copertina */
+.cover-previews { display: flex; gap: 10px; align-items: flex-end; }
+.cover-frame { position: relative; overflow: hidden; border-radius: 8px; background: #111; cursor: grab; touch-action: none; border: 1px solid var(--line); }
+.cover-frame.dragging { cursor: grabbing; }
+.cover-frame.wide { flex: 1; aspect-ratio: 16 / 9; }
+.cover-frame.tall { width: 74px; aspect-ratio: 9 / 16; flex: none; }
+.cover-frame.banner { aspect-ratio: 3 / 1; }
+.cover-frame img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; user-select: none; pointer-events: none; }
+.cover-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }

@@ -24,6 +24,20 @@ const FORMATS = {
 
 export const galleryDir = (galleryId) => path.join(config.galleriesDir, galleryId);
 
+export const coverPath = (galleryId) => path.join(galleryDir(galleryId), 'cover.webp');
+
+// Salva una foto di copertina dedicata (non fa parte delle foto della galleria).
+export async function saveCustomCover(galleryId, tmpFile) {
+  await fsp.mkdir(galleryDir(galleryId), { recursive: true });
+  try {
+    await sharp(tmpFile, { failOn: 'none' }).rotate()
+      .resize({ width: PREVIEW_SIZE, height: PREVIEW_SIZE, fit: 'inside', withoutEnlargement: true })
+      .webp({ quality: 86 }).toFile(coverPath(galleryId));
+  } catch {
+    throw new HttpError(400, 'Immagine non valida o formato non supportato');
+  }
+}
+
 export function photoPath(photo, variant) {
   const dir = galleryDir(photo.gallery_id);
   if (variant === 'original') return path.join(dir, 'original', `${photo.id}.${photo.ext}`);

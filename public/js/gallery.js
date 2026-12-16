@@ -176,7 +176,7 @@ function renderGallery(data) {
     ${data.preview ? '<p class="notice">Anteprima: questa galleria non è pubblicata ed è visibile solo a te.</p>' : ''}
     ${showHero ? `
       <header class="hero ${g.cover_style === 'banner' ? 'banner' : ''}">
-        <img src="/media/${esc(g.cover.id)}/preview" alt="" fetchpriority="high">
+        <img src="${esc(g.cover.src)}" alt="" fetchpriority="high" style="object-position:${Number(g.cover_focus_x)}% ${Number(g.cover_focus_y)}%">
         <div class="inner">
           <h1>${esc(g.title)}</h1>
           ${date ? `<div class="date">${esc(date)}</div>` : ''}
